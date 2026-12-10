@@ -10,9 +10,11 @@ import '../utils/task_utils.dart';
 
 // Keeps the logged-in student's tasks and works out their progress.
 class TaskProvider extends ChangeNotifier {
-  TaskProvider(this._repository);
+  TaskProvider(this._repository, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now; // I let tests swap in a fixed clock
 
   final TaskRepository _repository;
+  final DateTime Function() _clock;
   StreamSubscription<List<StudyTask>>? _subscription;
 
   String? _ownerId;
@@ -24,8 +26,8 @@ class TaskProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  int get completedThisWeek => countCompletedThisWeek(_tasks, DateTime.now());
-  int get overdueCount => _tasks.where((t) => isOverdue(t, DateTime.now())).length;
+  int get completedThisWeek => countCompletedThisWeek(_tasks, _clock());
+  int get overdueCount => _tasks.where((t) => isOverdue(t, _clock())).length;
   int get openCount => _tasks.where((t) => !t.isCompleted).length;
 
   // Called by ChangeNotifierProxyProvider when the logged-in user changes.
@@ -79,7 +81,7 @@ class TaskProvider extends ChangeNotifier {
     final nowDone = !task.isCompleted;
     final updated = task.copyWith(
       isCompleted: nowDone,
-      completedAt: nowDone ? DateTime.now() : null,
+      completedAt: nowDone ? _clock() : null,
       clearCompletedAt: !nowDone, // Undo clears the date
     );
     return _repository.updateTask(updated);

@@ -100,4 +100,37 @@ void main() {
     expect(saved.isCompleted, isFalse);
     expect(saved.completedAt, isNull);
   });
+
+    test('completedThisWeek and overdueCount use the injected clock', () async {
+    // Arrange
+    final fixedProvider = TaskProvider(
+      repository,
+      clock: () => DateTime(2026, 12, 10), // I fix today as Thursday 10 Dec
+    );
+    addTearDown(fixedProvider.dispose);
+    fixedProvider.setUser(testStudent);
+
+    // Act
+    repository.emit([
+      makeTask(
+        id: 'thisWeek',
+        dueDate: DateTime(2026, 12, 8),
+        isCompleted: true,
+        completedAt: DateTime(2026, 12, 8),
+      ),
+      makeTask(
+        id: 'lastWeek',
+        dueDate: DateTime(2026, 12, 3),
+        isCompleted: true,
+        completedAt: DateTime(2026, 12, 4),
+      ),
+      makeTask(id: 'late', dueDate: DateTime(2026, 12, 9)),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    // Assert
+    expect(fixedProvider.completedThisWeek, 1);
+    expect(fixedProvider.overdueCount, 1);
+    expect(fixedProvider.openCount, 1);
+  });
 }
