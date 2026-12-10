@@ -152,4 +152,49 @@ void main() {
     expect(first.map((t) => t.id), ['a', 'b']);
   });
 
+  test('updateTask saves a task that belongs to the logged-in student', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    final task = makeTask(dueDate: DateTime(2026, 12, 12));
+
+    // Act
+    await provider.updateTask(task);
+
+    // Assert
+    expect(repository.updated.single.id, 't1');
+  });
+
+  test('updateTask ignores a task that belongs to another student', () async {
+    // Arrange
+    const otherStudent = AppUser(
+      uid: 'student2',
+      name: 'Other Student',
+      email: 'other@test.com',
+      role: AppUser.studentRole,
+      weeklyGoal: 5,
+    );
+    provider.setUser(otherStudent);
+    final task = makeTask(dueDate: DateTime(2026, 12, 12)); // I use a task owned by student1
+
+    // Act
+    await provider.updateTask(task);
+
+    // Assert
+    expect(repository.updated, isEmpty);
+  });
+
+  test('deleteTask only deletes tasks in the logged-in student list', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    repository.emit([makeTask(id: 'mine', dueDate: DateTime(2026, 12, 12))]);
+    await Future<void>.delayed(Duration.zero);
+
+    // Act
+    await provider.deleteTask('mine');
+    await provider.deleteTask('notMine');
+
+    // Assert
+    expect(repository.deleted, ['mine']);
+  });
+
 }

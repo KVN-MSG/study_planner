@@ -78,7 +78,10 @@ class TaskProvider extends ChangeNotifier {
     return _repository.addTask(task);
   }
 
-  Future<void> updateTask(StudyTask task) => _repository.updateTask(task);
+  Future<void> updateTask(StudyTask task) {
+    if (task.ownerId != _ownerId) return Future.value(); // I only change my own tasks
+    return _repository.updateTask(task);
+  }
 
   Future<void> toggleComplete(StudyTask task) {
     final nowDone = !task.isCompleted;
@@ -90,7 +93,11 @@ class TaskProvider extends ChangeNotifier {
     return _repository.updateTask(updated);
   }
 
-  Future<void> deleteTask(String taskId) => _repository.deleteTask(taskId);
+  Future<void> deleteTask(String taskId) {
+    final isMine = _tasks.any((t) => t.id == taskId);
+    if (!isMine) return Future.value(); // I only delete tasks I have loaded
+    return _repository.deleteTask(taskId);
+  }
 
   @override
   void dispose() {
