@@ -1,0 +1,95 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/app_user.dart';
+import '../models/module_category.dart';
+import '../models/study_task.dart';
+import '../repositories/task_repository.dart';
+import '../utils/task_utils.dart';
+
+// Keeps the logged-in student's tasks and works out their progress.
+class TaskProvider extends ChangeNotifier {
+  TaskProvider(this._repository);
+
+  final TaskRepository _repository;
+  StreamSubscription<List<StudyTask>>? _subscription;
+
+  String? _ownerId;
+  List<StudyTask> _tasks = [];
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  List<StudyTask> get tasks => sortByDueDate(_tasks);
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
+  int get completedThisWeek => countCompletedThisWeek(_tasks, DateTime.now());
+  int get overdueCount => _tasks.where((t) => isOverdue(t, DateTime.now())).length;
+  int get openCount => _tasks.where((t) => !t.isCompleted).length;
+
+  // Called by ChangeNotifierProxyProvider when the logged-in user changes.
+  void setUser(AppUser? user) {
+    final newOwnerId = (user == null || user.isAdmin) ? null : user.uid;
+    if (newOwnerId == _ownerId && _errorMessage == null) return; // Same user, nothing to do
+    _ownerId = newOwnerId;
+    _subscription?.cancel();
+    _tasks = [];
+    _errorMessage = null;
+    if (newOwnerId == null) {
+      _isLoading = false;
+      return;
+    }
+    _isLoading = true;
+    _subscription = _repository.watchTasks(newOwnerId).listen(
+      (tasks) {
+        _tasks = tasks;
+        _isLoading = false;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        _isLoading = false;
+        _errorMessage = 'Could not load your tasks.';
+        notifyListeners();
+      },
+    );
+  }
+
+  Future<void> addTask({
+    required String title,
+    required ModuleCategory category,
+    required DateTime dueDate,
+  }) {
+    final ownerId = _ownerId;
+    if (ownerId == null) return Future.value();
+    final task = StudyTask(
+      id: '', // Firestore makes the id
+      ownerId: ownerId,
+      title: title.trim(),
+      categoryId: category.id,
+      categoryName: category.name,
+      dueDate: dateOnly(dueDate),
+    );
+    return _repository.addTask(task);
+  }
+
+  Future<void> updateTask(StudyTask task) => _repository.updateTask(task);
+
+  Future<void> toggleComplete(StudyTask task) {
+    final nowDone = !task.isCompleted;
+    final updated = task.copyWith(
+      isCompleted: nowDone,
+      completedAt: nowDone ? DateTime.now() : null,
+      clearCompletedAt: !nowDone, // Undo clears the date
+    );
+    return _repository.updateTask(updated);
+  }
+
+  Future<void> deleteTask(String taskId) => _repository.deleteTask(taskId);
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+}
