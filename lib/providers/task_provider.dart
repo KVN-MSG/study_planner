@@ -19,10 +19,11 @@ class TaskProvider extends ChangeNotifier {
 
   String? _ownerId;
   List<StudyTask> _tasks = [];
+  List<StudyTask> _sortedTasks = const [];
   bool _isLoading = false;
   String? _errorMessage;
 
-  List<StudyTask> get tasks => sortByDueDate(_tasks);
+  List<StudyTask> get tasks => _sortedTasks;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -37,6 +38,7 @@ class TaskProvider extends ChangeNotifier {
     _ownerId = newOwnerId;
     _subscription?.cancel();
     _tasks = [];
+    _sortedTasks = const [];
     _errorMessage = null;
     if (newOwnerId == null) {
       _isLoading = false;
@@ -46,6 +48,7 @@ class TaskProvider extends ChangeNotifier {
     _subscription = _repository.watchTasks(newOwnerId).listen(
       (tasks) {
         _tasks = tasks;
+        _sortedTasks = List.unmodifiable(sortByDueDate(tasks)); // I sort once here instead of on every read
         _isLoading = false;
         notifyListeners();
       },

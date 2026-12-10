@@ -133,4 +133,23 @@ void main() {
     expect(fixedProvider.overdueCount, 1);
     expect(fixedProvider.openCount, 1);
   });
+
+  test('tasks returns the same sorted list until new data arrives', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    repository.emit([
+      makeTask(id: 'b', dueDate: DateTime(2026, 12, 20)),
+      makeTask(id: 'a', dueDate: DateTime(2026, 12, 12)),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    // Act
+    final first = provider.tasks;
+    final second = provider.tasks;
+
+    // Assert
+    expect(identical(first, second), isTrue);
+    expect(first.map((t) => t.id), ['a', 'b']);
+  });
+
 }
