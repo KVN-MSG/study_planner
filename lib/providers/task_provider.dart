@@ -10,22 +10,25 @@ import '../utils/task_utils.dart';
 
 // Keeps the logged-in student's tasks and works out their progress.
 class TaskProvider extends ChangeNotifier {
-  TaskProvider(this._repository);
+  TaskProvider(this._repository, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now; // I let tests swap in a fixed clock
 
   final TaskRepository _repository;
+  final DateTime Function() _clock;
   StreamSubscription<List<StudyTask>>? _subscription;
 
   String? _ownerId;
   List<StudyTask> _tasks = [];
+  List<StudyTask> _sortedTasks = const [];
   bool _isLoading = false;
   String? _errorMessage;
 
-  List<StudyTask> get tasks => sortByDueDate(_tasks);
+  List<StudyTask> get tasks => _sortedTasks;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  int get completedThisWeek => countCompletedThisWeek(_tasks, DateTime.now());
-  int get overdueCount => _tasks.where((t) => isOverdue(t, DateTime.now())).length;
+  int get completedThisWeek => countCompletedThisWeek(_tasks, _clock());
+  int get overdueCount => _tasks.where((t) => isOverdue(t, _clock())).length;
   int get openCount => _tasks.where((t) => !t.isCompleted).length;
 
   // Called by ChangeNotifierProxyProvider when the logged-in user changes.
@@ -35,6 +38,7 @@ class TaskProvider extends ChangeNotifier {
     _ownerId = newOwnerId;
     _subscription?.cancel();
     _tasks = [];
+    _sortedTasks = const [];
     _errorMessage = null;
     if (newOwnerId == null) {
       _isLoading = false;
@@ -44,6 +48,7 @@ class TaskProvider extends ChangeNotifier {
     _subscription = _repository.watchTasks(newOwnerId).listen(
       (tasks) {
         _tasks = tasks;
+        _sortedTasks = List.unmodifiable(sortByDueDate(tasks)); // I sort once here instead of on every read
         _isLoading = false;
         notifyListeners();
       },
@@ -73,19 +78,26 @@ class TaskProvider extends ChangeNotifier {
     return _repository.addTask(task);
   }
 
-  Future<void> updateTask(StudyTask task) => _repository.updateTask(task);
+  Future<void> updateTask(StudyTask task) {
+    if (task.ownerId != _ownerId) return Future.value(); // I only change my own tasks
+    return _repository.updateTask(task);
+  }
 
   Future<void> toggleComplete(StudyTask task) {
     final nowDone = !task.isCompleted;
     final updated = task.copyWith(
       isCompleted: nowDone,
-      completedAt: nowDone ? DateTime.now() : null,
+      completedAt: nowDone ? _clock() : null,
       clearCompletedAt: !nowDone, // Undo clears the date
     );
     return _repository.updateTask(updated);
   }
 
-  Future<void> deleteTask(String taskId) => _repository.deleteTask(taskId);
+  Future<void> deleteTask(String taskId) {
+    final isMine = _tasks.any((t) => t.id == taskId);
+    if (!isMine) return Future.value(); // I only delete tasks I have loaded
+    return _repository.deleteTask(taskId);
+  }
 
   @override
   void dispose() {

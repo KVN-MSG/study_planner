@@ -100,4 +100,101 @@ void main() {
     expect(saved.isCompleted, isFalse);
     expect(saved.completedAt, isNull);
   });
+
+    test('completedThisWeek and overdueCount use the injected clock', () async {
+    // Arrange
+    final fixedProvider = TaskProvider(
+      repository,
+      clock: () => DateTime(2026, 12, 10), // I fix today as Thursday 10 Dec
+    );
+    addTearDown(fixedProvider.dispose);
+    fixedProvider.setUser(testStudent);
+
+    // Act
+    repository.emit([
+      makeTask(
+        id: 'thisWeek',
+        dueDate: DateTime(2026, 12, 8),
+        isCompleted: true,
+        completedAt: DateTime(2026, 12, 8),
+      ),
+      makeTask(
+        id: 'lastWeek',
+        dueDate: DateTime(2026, 12, 3),
+        isCompleted: true,
+        completedAt: DateTime(2026, 12, 4),
+      ),
+      makeTask(id: 'late', dueDate: DateTime(2026, 12, 9)),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    // Assert
+    expect(fixedProvider.completedThisWeek, 1);
+    expect(fixedProvider.overdueCount, 1);
+    expect(fixedProvider.openCount, 1);
+  });
+
+  test('tasks returns the same sorted list until new data arrives', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    repository.emit([
+      makeTask(id: 'b', dueDate: DateTime(2026, 12, 20)),
+      makeTask(id: 'a', dueDate: DateTime(2026, 12, 12)),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    // Act
+    final first = provider.tasks;
+    final second = provider.tasks;
+
+    // Assert
+    expect(identical(first, second), isTrue);
+    expect(first.map((t) => t.id), ['a', 'b']);
+  });
+
+  test('updateTask saves a task that belongs to the logged-in student', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    final task = makeTask(dueDate: DateTime(2026, 12, 12));
+
+    // Act
+    await provider.updateTask(task);
+
+    // Assert
+    expect(repository.updated.single.id, 't1');
+  });
+
+  test('updateTask ignores a task that belongs to another student', () async {
+    // Arrange
+    const otherStudent = AppUser(
+      uid: 'student2',
+      name: 'Other Student',
+      email: 'other@test.com',
+      role: AppUser.studentRole,
+      weeklyGoal: 5,
+    );
+    provider.setUser(otherStudent);
+    final task = makeTask(dueDate: DateTime(2026, 12, 12)); // I use a task owned by student1
+
+    // Act
+    await provider.updateTask(task);
+
+    // Assert
+    expect(repository.updated, isEmpty);
+  });
+
+  test('deleteTask only deletes tasks in the logged-in student list', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    repository.emit([makeTask(id: 'mine', dueDate: DateTime(2026, 12, 12))]);
+    await Future<void>.delayed(Duration.zero);
+
+    // Act
+    await provider.deleteTask('mine');
+    await provider.deleteTask('notMine');
+
+    // Assert
+    expect(repository.deleted, ['mine']);
+  });
+
 }
