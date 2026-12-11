@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:study_planner/models/app_user.dart';
 import 'package:study_planner/models/module_category.dart';
 import 'package:study_planner/providers/category_provider.dart';
 
@@ -81,6 +82,49 @@ void main() {
       // Assert
       expect(repository.watchCount, 1);
       expect(provider.categories, hasLength(2));
+    });
+
+    test('an admin also loads categories for the admin screen', () async {
+      // Arrange
+      const admin = AppUser(
+        uid: 'admin1',
+        name: 'Test Admin',
+        email: 'admin@test.com',
+        role: AppUser.adminRole,
+        weeklyGoal: 5,
+      );
+      provider.setUser(admin);
+
+      // Act
+      repository.emit(sampleCategories);
+      await flush();
+
+      // Assert
+      expect(repository.watchCount, 1); // Unlike TaskProvider, admins are not skipped
+      expect(provider.categories, hasLength(2));
+    });
+
+    test('switching to another user clears old categories and subscribes again',
+        () async {
+      // Arrange
+      provider.setUser(testStudent);
+      repository.emit(sampleCategories);
+      await flush();
+      const otherStudent = AppUser(
+        uid: 'student2',
+        name: 'Other Student',
+        email: 'other@test.com',
+        role: AppUser.studentRole,
+        weeklyGoal: 5,
+      );
+
+      // Act
+      provider.setUser(otherStudent);
+
+      // Assert
+      expect(provider.categories, isEmpty); // Old user's list is gone
+      expect(provider.isLoading, isTrue);
+      expect(repository.watchCount, 2);
     });
   });
 
