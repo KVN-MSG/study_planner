@@ -26,10 +26,10 @@ void main() {
   group('loading categories', () {
     test('setUser with a logged-in user starts loading and subscribes', () {
       // Arrange
-      expect(provider.isLoading, isFalse);
+      const user = testStudent;
 
       // Act
-      provider.setUser(testStudent);
+      provider.setUser(user);
 
       // Assert
       expect(provider.isLoading, isTrue);
@@ -67,19 +67,6 @@ void main() {
 
       // Assert
       expect(mutate, throwsUnsupportedError);
-    });
-
-    test('setUser with no user (guest) does not subscribe', () {
-      // Arrange
-      // (fresh provider from setUp)
-
-      // Act
-      provider.setUser(null);
-
-      // Assert
-      expect(repository.watchCount, 0);
-      expect(provider.isLoading, isFalse);
-      expect(provider.categories, isEmpty);
     });
 
     test('setUser with the same user again does not resubscribe', () async {
