@@ -197,4 +197,35 @@ void main() {
     expect(repository.deleted, ['mine']);
   });
 
+
+
+  test('isOffline is true when tasks come from the device cache', () async {
+    // Arrange
+    provider.setUser(testStudent);
+
+    // Act
+    repository.emit(
+      [makeTask(id: 'cached', dueDate: DateTime(2026, 12, 12))],
+      fromCache: true, // Simulate Firestore having no connection
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    // Assert
+    expect(provider.isOffline, isTrue);
+    expect(provider.tasks.map((t) => t.id), ['cached']); // Cached tasks still shown
+  });
+
+  test('isOffline goes back to false when the server sends fresh data', () async {
+    // Arrange
+    provider.setUser(testStudent);
+    repository.emit([makeTask(dueDate: DateTime(2026, 12, 12))], fromCache: true);
+    await Future<void>.delayed(Duration.zero);
+
+    // Act
+    repository.emit([makeTask(dueDate: DateTime(2026, 12, 12))]); // Back online
+    await Future<void>.delayed(Duration.zero);
+
+    // Assert
+    expect(provider.isOffline, isFalse);
+  });
 }
