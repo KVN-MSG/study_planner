@@ -1,7 +1,6 @@
 # Study Planner
 
 A Flutter mobile app for managing coursework deadlines, weekly study goals and progress.
-Built for LDSCI6206 Fundamentals of Software Engineering (AE2), Northeastern University London.
 
 ## Versions
 
