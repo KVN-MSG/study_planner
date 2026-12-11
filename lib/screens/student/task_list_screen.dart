@@ -44,6 +44,19 @@ class TaskListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final taskProvider = context.watch<TaskProvider>();
+    final content = _buildContent(context, taskProvider);
+
+    if (!taskProvider.isOffline) return content;
+    // Offline: keep showing the cached list, with a banner above it.
+    return Column(
+      children: [
+        const _OfflineBanner(),
+        Expanded(child: content),
+      ],
+    );
+  }
+
+  Widget _buildContent(BuildContext context, TaskProvider taskProvider) {
     final tasks = taskProvider.tasks;
 
     if (taskProvider.isLoading) {
@@ -91,6 +104,36 @@ class TaskListScreen extends StatelessWidget {
           onDelete: () => _confirmDelete(context, task),
         );
       },
+    );
+  }
+}
+
+// Shown at the top of the task list when there is no connection.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true, // Screen readers announce the change
+      child: Container(
+        width: double.infinity,
+        color: colors.secondaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off, size: 20, color: colors.onSecondaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                "You're offline. Changes are saved on this phone and will sync when you reconnect.",
+                style: TextStyle(color: colors.onSecondaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
