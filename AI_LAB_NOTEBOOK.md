@@ -186,7 +186,7 @@ Where the AI fell short - the review treated the ownership problem as one issue 
 
 What the AI got right - all three accepted suggestions were genuine weaknesses in the code, they were small enough to commit separately, and each came with a test that follows the Arrange-Act-Assert pattern. The full test suite and `flutter analyze` passed in GitHub Actions on my branch and on `main` after the pull request was merged (PR #2).
 
-How the code was produced - the review findings and the code for the three changes were produced by Claude. I applied the changes in `task_provider.dart` and `test/task_provider_test.dart`, ran `flutter test` and made the commits myself. [WRITE HERE: who on the module allowed AI-written code, when and how, for example the lecturer's name and whether it was said in a lecture or sent by email.]
+How the code was produced - the review findings and the code for the three changes were produced by Claude. I applied the changes in `task_provider.dart` and `test/task_provider_test.dart`, ran `flutter test` and made the commits myself.
 
 **Commits:**
 
