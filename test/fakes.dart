@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:study_planner/models/app_user.dart';
+import 'package:study_planner/models/module_category.dart';
 import 'package:study_planner/models/study_task.dart';
 import 'package:study_planner/repositories/auth_repository.dart';
+import 'package:study_planner/repositories/category_repository.dart';
 import 'package:study_planner/repositories/task_repository.dart';
 import 'package:study_planner/utils/auth_errors.dart';
 
@@ -20,7 +22,7 @@ class FakeTaskRepository implements TaskRepository {
       _controller.add(TaskListSnapshot(tasks, isFromCache: fromCache));
 
   @override
-    Stream<TaskListSnapshot> watchTasks(String ownerId) {
+  Stream<TaskListSnapshot> watchTasks(String ownerId) {
     watchedOwnerId = ownerId;
     return _controller.stream;
   }
@@ -33,6 +35,38 @@ class FakeTaskRepository implements TaskRepository {
 
   @override
   Future<void> deleteTask(String taskId) async => deleted.add(taskId);
+}
+
+class FakeCategoryRepository implements CategoryRepository {
+  final _controller = StreamController<List<ModuleCategory>>.broadcast();
+  final List<String> added = [];
+  final List<({String id, String name})> renamed = [];
+  final List<String> deleted = [];
+  int watchCount = 0; // How many times the provider subscribed
+
+  // Pretend Firestore sent the category list.
+  void emit(List<ModuleCategory> categories) => _controller.add(categories);
+
+  // Pretend Firestore failed, e.g. permission denied.
+  void emitError(Object error) => _controller.addError(error);
+
+  bool get hasListener => _controller.hasListener;
+
+  @override
+  Stream<List<ModuleCategory>> watchCategories() {
+    watchCount++;
+    return _controller.stream;
+  }
+
+  @override
+  Future<void> addCategory(String name) async => added.add(name);
+
+  @override
+  Future<void> renameCategory(String id, String name) async =>
+      renamed.add((id: id, name: name));
+
+  @override
+  Future<void> deleteCategory(String id) async => deleted.add(id);
 }
 
 class FakeAuthRepository implements AuthRepository {
