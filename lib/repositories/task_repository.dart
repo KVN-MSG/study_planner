@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/study_task.dart';
 
@@ -27,18 +30,28 @@ class FirestoreTaskRepository implements TaskRepository {
             .toList());
   }
 
+  // Offline, Firestore saves a write to the device cache straight away and
+  // the stream above shows it, but the Future only completes once the server
+  // confirms it. Awaiting it would leave the UI spinning until the phone is
+  // back online, so I start the write and return without waiting.
   @override
   Future<void> addTask(StudyTask task) async {
-    await _tasks.add(task.toMap());
+    unawaited(_tasks.doc().set(task.toMap()).catchError(_logWriteError));
   }
 
   @override
-  Future<void> updateTask(StudyTask task) {
-    return _tasks.doc(task.id).update(task.toMap());
+  Future<void> updateTask(StudyTask task) async {
+    unawaited(
+        _tasks.doc(task.id).update(task.toMap()).catchError(_logWriteError));
   }
 
   @override
-  Future<void> deleteTask(String taskId) {
-    return _tasks.doc(taskId).delete();
+  Future<void> deleteTask(String taskId) async {
+    unawaited(_tasks.doc(taskId).delete().catchError(_logWriteError));
   }
+
+  // If the server later rejects a write (e.g. security rules), Firestore
+  // removes it from the cache and the stream updates the list again.
+  static void _logWriteError(Object error) =>
+      debugPrint('Task write failed: $error');
 }
