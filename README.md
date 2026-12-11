@@ -2,6 +2,14 @@
 
 A Flutter mobile app for managing coursework deadlines, weekly study goals and progress.
 
+## Team
+
+| Name | GitHub |
+|---|---|
+| Kevin Simoes | KVN-MSG (repository owner) |
+| Vladimiros Volkov | NULStudent |
+| Alejandro Mendoza Rosso | a1exm3n |
+
 ## Versions
 
 | Tool | Version |
@@ -42,13 +50,19 @@ Firestore collections: `users`, `tasks`, `categories`. Security rules are in `fi
    cd study_planner
    flutter pub get
    ```
-3. Connect Firebase (only needed once per machine):
+3. The repository is already connected to the group's Firebase project (`lib/firebase_options.dart` and `android/app/google-services.json`), so you can go straight to running the app.
+
+**Optional: using your own Firebase project**
+
+Only follow these steps if you want the app to use a different Firebase project. Running `flutterfire configure` replaces the group's settings.
+
+1. Connect your project:
    ```bash
    dart pub global activate flutterfire_cli
    flutterfire configure
    ```
-   Pick the Firebase project for the group and the Android platform (this will replace `lib/firebase_options.dart`).
-4. In the Firebase console:
+   Pick your Firebase project and the Android platform.
+2. In the Firebase console:
    - Authentication > Sign-in method > enable **Email/Password**
    - Firestore Database > create a database
    - Firestore Database > Rules > paste `firestore.rules` and publish
