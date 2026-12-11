@@ -15,16 +15,18 @@ class TaskProvider extends ChangeNotifier {
 
   final TaskRepository _repository;
   final DateTime Function() _clock;
-  StreamSubscription<List<StudyTask>>? _subscription;
+  StreamSubscription<TaskListSnapshot>? _subscription;
 
   String? _ownerId;
   List<StudyTask> _tasks = [];
   List<StudyTask> _sortedTasks = const [];
   bool _isLoading = false;
+  bool _isOffline = false;
   String? _errorMessage;
 
   List<StudyTask> get tasks => _sortedTasks;
   bool get isLoading => _isLoading;
+  bool get isOffline => _isOffline;
   String? get errorMessage => _errorMessage;
 
   int get completedThisWeek => countCompletedThisWeek(_tasks, _clock());
@@ -40,15 +42,17 @@ class TaskProvider extends ChangeNotifier {
     _tasks = [];
     _sortedTasks = const [];
     _errorMessage = null;
+    _isOffline = false;
     if (newOwnerId == null) {
       _isLoading = false;
       return;
     }
     _isLoading = true;
     _subscription = _repository.watchTasks(newOwnerId).listen(
-      (tasks) {
-        _tasks = tasks;
-        _sortedTasks = List.unmodifiable(sortByDueDate(tasks)); // I sort once here instead of on every read
+      (snapshot) {
+        _tasks = snapshot.tasks;
+        _sortedTasks = List.unmodifiable(sortByDueDate(snapshot.tasks)); // I sort once here instead of on every read
+        _isOffline = snapshot.isFromCache;
         _isLoading = false;
         notifyListeners();
       },

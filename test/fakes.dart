@@ -9,16 +9,18 @@ import 'package:study_planner/utils/auth_errors.dart';
 // In-memory fakes that replace Firebase in unit tests.
 
 class FakeTaskRepository implements TaskRepository {
-  final _controller = StreamController<List<StudyTask>>.broadcast();
+  final _controller = StreamController<TaskListSnapshot>.broadcast();
   final List<StudyTask> added = [];
   final List<StudyTask> updated = [];
   final List<String> deleted = [];
   String? watchedOwnerId;
 
-  void emit(List<StudyTask> tasks) => _controller.add(tasks); // Pretend Firestore sent data
+  // Pretend Firestore sent data. fromCache: true simulates being offline.
+  void emit(List<StudyTask> tasks, {bool fromCache = false}) =>
+      _controller.add(TaskListSnapshot(tasks, isFromCache: fromCache));
 
   @override
-  Stream<List<StudyTask>> watchTasks(String ownerId) {
+    Stream<TaskListSnapshot> watchTasks(String ownerId) {
     watchedOwnerId = ownerId;
     return _controller.stream;
   }

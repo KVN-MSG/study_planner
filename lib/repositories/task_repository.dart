@@ -5,8 +5,17 @@ import 'package:flutter/foundation.dart';
 
 import '../models/study_task.dart';
 
+// The student's tasks plus whether they came from the device cache
+// (true when the phone is offline and Firestore cannot reach the server).
+class TaskListSnapshot {
+  const TaskListSnapshot(this.tasks, {this.isFromCache = false});
+
+  final List<StudyTask> tasks;
+  final bool isFromCache;
+}
+
 abstract class TaskRepository {
-  Stream<List<StudyTask>> watchTasks(String ownerId);
+  Stream<TaskListSnapshot> watchTasks(String ownerId);
   Future<void> addTask(StudyTask task);
   Future<void> updateTask(StudyTask task);
   Future<void> deleteTask(String taskId);
@@ -21,13 +30,18 @@ class FirestoreTaskRepository implements TaskRepository {
   CollectionReference<Map<String, dynamic>> get _tasks => _db.collection('tasks');
 
   @override
-  Stream<List<StudyTask>> watchTasks(String ownerId) {
+    Stream<TaskListSnapshot> watchTasks(String ownerId) {
     return _tasks
         .where('ownerId', isEqualTo: ownerId) // Only this student's tasks
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => StudyTask.fromMap(doc.id, doc.data()))
-            .toList());
+        // Also emit when only the metadata changes, so the app notices
+        // going offline and coming back online.
+        .snapshots(includeMetadataChanges: true)
+        .map((snapshot) => TaskListSnapshot(
+              snapshot.docs
+                  .map((doc) => StudyTask.fromMap(doc.id, doc.data()))
+                  .toList(),
+              isFromCache: snapshot.metadata.isFromCache,
+            ));
   }
 
   // Offline, Firestore saves a write to the device cache straight away and
