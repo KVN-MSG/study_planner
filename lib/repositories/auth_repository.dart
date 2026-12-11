@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import '../utils/auth_errors.dart';
@@ -86,7 +89,13 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> logout() => _auth.signOut();
 
   @override
-  Future<void> updateWeeklyGoal(String uid, int goal) {
-    return _users.doc(uid).update({'weeklyGoal': goal});
+  Future<void> updateWeeklyGoal(String uid, int goal) async {
+    // Not awaited so the goal dialog closes even when offline;
+    // the user stream picks up the new goal from the local cache.
+    unawaited(_users
+        .doc(uid)
+        .update({'weeklyGoal': goal}).catchError((Object error) {
+      debugPrint('Weekly goal update failed: $error');
+    }));
   }
 }

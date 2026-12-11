@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/module_category.dart';
 
@@ -28,21 +31,28 @@ class FirestoreCategoryRepository implements CategoryRepository {
             .toList());
   }
 
+  // Writes are not awaited, same reason as in task_repository.dart:
+  // offline the Future only completes when the server confirms the write.
   @override
   Future<void> addCategory(String name) async {
-    await _categories.add({
+    unawaited(_categories.doc().set({
       'name': name.trim(),
       'createdAt': FieldValue.serverTimestamp(),
-    });
+    }).catchError(_logWriteError));
   }
 
   @override
-  Future<void> renameCategory(String id, String name) {
-    return _categories.doc(id).update({'name': name.trim()});
+  Future<void> renameCategory(String id, String name) async {
+    unawaited(_categories
+        .doc(id)
+        .update({'name': name.trim()}).catchError(_logWriteError));
   }
 
   @override
-  Future<void> deleteCategory(String id) {
-    return _categories.doc(id).delete();
+  Future<void> deleteCategory(String id) async {
+    unawaited(_categories.doc(id).delete().catchError(_logWriteError));
   }
+
+  static void _logWriteError(Object error) =>
+      debugPrint('Category write failed: $error');
 }
