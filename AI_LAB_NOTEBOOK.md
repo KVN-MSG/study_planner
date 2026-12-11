@@ -38,6 +38,164 @@ The AI did get several things right. It used the "As a / I want / so that" forma
 
 **Final stories:** see the Component 1 PDF, section 1.1 (8 stories and the non-functional requirement).
 
+## 2.2.1-CodeReview
+
+**Task reference:** 2.2.1-CodeReview
+
+**AI tool used:** Claude (claude.ai). Claude read the code directly from the public repository (KVN-MSG/study_planner, branch `claude/full-app`), so I did not paste the file into the chat.
+
+**Exact code submitted:** `lib/providers/task_provider.dart` as it was at commit `e7bf42b` (95 lines). Permalink: https://github.com/KVN-MSG/study_planner/blob/e7bf42b/lib/providers/task_provider.dart
+
+<details>
+<summary>task_provider.dart at e7bf42b</summary>
+
+```dart
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/app_user.dart';
+import '../models/module_category.dart';
+import '../models/study_task.dart';
+import '../repositories/task_repository.dart';
+import '../utils/task_utils.dart';
+
+// Keeps the logged-in student's tasks and works out their progress.
+class TaskProvider extends ChangeNotifier {
+  TaskProvider(this._repository);
+
+  final TaskRepository _repository;
+  StreamSubscription<List<StudyTask>>? _subscription;
+
+  String? _ownerId;
+  List<StudyTask> _tasks = [];
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  List<StudyTask> get tasks => sortByDueDate(_tasks);
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
+  int get completedThisWeek => countCompletedThisWeek(_tasks, DateTime.now());
+  int get overdueCount => _tasks.where((t) => isOverdue(t, DateTime.now())).length;
+  int get openCount => _tasks.where((t) => !t.isCompleted).length;
+
+  // Called by ChangeNotifierProxyProvider when the logged-in user changes.
+  void setUser(AppUser? user) {
+    final newOwnerId = (user == null || user.isAdmin) ? null : user.uid;
+    if (newOwnerId == _ownerId && _errorMessage == null) return; // Same user, nothing to do
+    _ownerId = newOwnerId;
+    _subscription?.cancel();
+    _tasks = [];
+    _errorMessage = null;
+    if (newOwnerId == null) {
+      _isLoading = false;
+      return;
+    }
+    _isLoading = true;
+    _subscription = _repository.watchTasks(newOwnerId).listen(
+      (tasks) {
+        _tasks = tasks;
+        _isLoading = false;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        _isLoading = false;
+        _errorMessage = 'Could not load your tasks.';
+        notifyListeners();
+      },
+    );
+  }
+
+  Future<void> addTask({
+    required String title,
+    required ModuleCategory category,
+    required DateTime dueDate,
+  }) {
+    final ownerId = _ownerId;
+    if (ownerId == null) return Future.value();
+    final task = StudyTask(
+      id: '', // Firestore makes the id
+      ownerId: ownerId,
+      title: title.trim(),
+      categoryId: category.id,
+      categoryName: category.name,
+      dueDate: dateOnly(dueDate),
+    );
+    return _repository.addTask(task);
+  }
+
+  Future<void> updateTask(StudyTask task) => _repository.updateTask(task);
+
+  Future<void> toggleComplete(StudyTask task) {
+    final nowDone = !task.isCompleted;
+    final updated = task.copyWith(
+      isCompleted: nowDone,
+      completedAt: nowDone ? DateTime.now() : null,
+      clearCompletedAt: !nowDone, // Undo clears the date
+    );
+    return _repository.updateTask(updated);
+  }
+
+  Future<void> deleteTask(String taskId) => _repository.deleteTask(taskId);
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+}
+```
+
+</details>
+
+**Prompt submitted:**
+
+```
+I am part of a group building a Flutter app called Study Planner that uses Firebase Authentication and Cloud Firestore, the provider package for state management, and the Repository pattern. For assessment task 2.2.1 I need to ask an AI to review one meaningful file of my code for quality issues, and then implement the suggestions I accept as my own commits. I have chosen lib/providers/task_provider.dart in the claude/full-app branch of my repository, KVN-MSG/study_planner. Please review that file and help me choose three improvements that I can implement. Ensure that these improvements fit my user stories and the assessment brief.
+```
+
+**Raw AI output:**
+
+The review, before I changed anything:
+
+> Here's a review of `lib/providers/task_provider.dart` as it is on `claude/full-app`.
+>
+> **Findings**
+> 1. **Hidden clock dependency.** `completedThisWeek` and `overdueCount` call `DateTime.now()` directly. The tests can't control the date, so week-boundary behaviour is hard to test. Accept an optional clock function in the constructor, defaulting to `DateTime.now`. Add one test that fixes the date.
+> 2. **Repeated sorting.** The `tasks` getter re-sorts the list on every access, including each widget rebuild. Sort once when the stream emits and store the result. Keep the getter cheap, and make sure the existing sorted-by-due-date test still passes.
+> 3. **No ownership guard.** `updateTask` and `deleteTask` act on any task passed in, and only `firestore.rules` stops edits to another user's task. Add a check that the task belongs to the current `_ownerId`, and decide whether to ignore the call or throw. Add a test for it.
+> 4. **Silent write failures.** `addTask`, `updateTask`, `toggleComplete` and `deleteTask` have no error handling, and `errorMessage` is only set when the load stream fails. This is the same area as task 3 (the offline hang), so leave it to whoever owns that.
+> 5. **Silent no-op in `addTask`.** It returns without any signal when no student is logged in. This is minor, so I wouldn't spend a commit on it.
+>
+> **Suggested three commits:** findings 1, 2 and 3, in that order.
+
+After my reply, Claude gave me the exact code edits and three tests for findings 1 to 3, with the terminal commands to apply them. I made the edits in `task_provider.dart` and `test/task_provider_test.dart` myself and committed them.
+
+**My evaluation:**
+
+Accepted - I accepted findings 1, 2 and 3 and made one commit for each. My test for accepting a suggestion was that it had to fit my user stories and the brief. All three are small changes that touch only `task_provider.dart` and its tests:
+
+- `1c78e56` Make TaskProvider time-testable with an injectable clock. This supports story 6 (weekly progress), because the week-boundary logic can now be tested with a fixed date.
+- `a05e2ea` Cache sorted task list instead of sorting on every read. This supports story 3 (tasks sorted by due date), because the list is sorted once when new data arrives instead of on every rebuild.
+- `9eb2665` Reject updates and deletes for tasks the user does not own. This supports story 4 (edit and delete tasks).
+
+Rejected - I did not act on finding 4 (error handling for failed writes). It overlaps with the offline-hang fix that a teammate owns, and it would have been a bigger change than the brief needs. I also did not act on finding 5, because the effect is minor and a commit on it would not have added much.
+
+Where the AI fell short - the review treated the ownership problem as one issue for both `updateTask` and `deleteTask`, but `deleteTask` only receives an id, so the same check does not work there. The guard for delete had to look the id up in the list of tasks already loaded for the logged-in student. The guard also ignores a bad call silently, so the caller gets no signal that nothing happened. I left `toggleComplete` unguarded because it writes straight to the repository and two existing tests call it without logging in, and changing that would have been outside the scope I set. The guard sits on top of `firestore.rules`, which remains the real security boundary.
+
+What the AI got right - all three accepted suggestions were genuine weaknesses in the code, they were small enough to commit separately, and each came with a test that follows the Arrange-Act-Assert pattern. The full test suite and `flutter analyze` passed in GitHub Actions on my branch and on `main` after the pull request was merged (PR #2).
+
+How the code was produced - the review findings and the code for the three changes were produced by Claude. I applied the changes in `task_provider.dart` and `test/task_provider_test.dart`, ran `flutter test` and made the commits myself. [WRITE HERE: who on the module allowed AI-written code, when and how, for example the lecturer's name and whether it was said in a lecture or sent by email.]
+
+**Commits:**
+
+- `1c78e56` Make TaskProvider time-testable with an injectable clock
+- `a05e2ea` Cache sorted task list instead of sorting on every read
+- `9eb2665` Reject updates and deletes for tasks the user does not own
+
+**Evidence:** GitHub Actions run passing on `main` after the pull request that contained these three commits was merged (PR #2).
+
 ## 2.2.2-UnitTests
 
 **Task reference:** 2.2.2-UnitTests
